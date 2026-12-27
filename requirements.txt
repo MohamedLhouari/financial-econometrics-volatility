@@ -1,0 +1,7 @@
+# Core runtime dependencies
+matplotlib>=3.9,<4.0
+numpy>=1.26,<3.0
+pandas>=2.2,<4.0
+scipy>=1.13,<2.0
+statsmodels>=0.14,<1.0
+yfinance>=0.2.40,<2.0

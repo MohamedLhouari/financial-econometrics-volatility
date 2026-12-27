@@ -1,0 +1,72 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "financial-econometrics-volatility"
+version = "1.0.0"
+description = "Empirical analysis of financial market volatility: HAC regime tests, asymmetric GARCH (T-GARCH / E-GARCH), stochastic volatility aggregation, and Value-at-Risk backtesting."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "AIT LHOUARI Mohamed" }]
+requires-python = ">=3.10"
+keywords = [
+    "econometrics",
+    "finance",
+    "volatility",
+    "garch",
+    "tgarch",
+    "egarch",
+    "stochastic-volatility",
+    "value-at-risk",
+    "newey-west",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Mathematics",
+]
+dependencies = [
+    "matplotlib>=3.9,<4.0",
+    "numpy>=1.26,<3.0",
+    "pandas>=2.2,<4.0",
+    "scipy>=1.13,<2.0",
+    "statsmodels>=0.14,<1.0",
+    "yfinance>=0.2.40,<2.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "ipykernel>=6.29",
+    "jupyter>=1.0",
+    "nbconvert>=7.16",
+    "pytest>=8.0",
+    "ruff>=0.6",
+]
+
+[project.scripts]
+fin-econ = "fin_econometrics.cli:main"
+
+[tool.setuptools]
+package-dir = { "" = "src" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]

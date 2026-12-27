@@ -1,0 +1,435 @@
+\documentclass[12pt,a4paper]{article}
+
+% ─── Packages ─────────────────────────────────────────────────────────────────
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english]{babel}
+\usepackage{geometry}
+\geometry{margin=2.5cm}
+
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{enumitem}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{setspace}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{array}
+
+% ─── Colors ───────────────────────────────────────────────────────────────────
+\definecolor{mainblue}{RGB}{30, 80, 160}
+\definecolor{darkgray}{RGB}{80, 80, 80}
+
+% ─── Hyperlinks ───────────────────────────────────────────────────────────────
+\hypersetup{
+    colorlinks=true,
+    linkcolor=mainblue,
+    urlcolor=mainblue,
+    citecolor=mainblue,
+    pdftitle={Financial Econometrics — Volatility and Market Risk Analysis},
+    pdfauthor={AIT LHOUARI Mohamed},
+}
+
+% ─── Headers & Footers ────────────────────────────────────────────────────────
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\textcolor{darkgray}{Financial Econometrics — Volatility \& Risk Analysis}}
+\fancyhead[R]{\small\textcolor{darkgray}{\thepage}}
+\fancyfoot[C]{\small\textcolor{darkgray}{AIT LHOUARI Mohamed}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% ─── Section Titles ───────────────────────────────────────────────────────────
+\titleformat{\section}[block]
+  {\Large\bfseries\color{mainblue}}
+  {\thesection.}{0.5em}{}[\titlerule]
+
+\titleformat{\subsection}[block]
+  {\large\bfseries\color{darkgray}}
+  {\thesubsection.}{0.5em}{}
+
+\titleformat{\subsubsection}[block]
+  {\normalsize\bfseries}
+  {\thesubsubsection.}{0.5em}{}
+
+% ─── Environments ─────────────────────────────────────────────────────────────
+\newtheorem{definition}{Definition}[section]
+\newtheorem{remark}{Remark}[section]
+
+% ─── Macros ───────────────────────────────────────────────────────────────────
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Var}{\mathrm{Var}}
+\newcommand{\pvalue}{$p$-value}
+\newcommand{\iid}{\overset{\text{i.i.d.}}{\sim}}
+
+\setstretch{1.2}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\begin{document}
+
+% ─── Title Page ───────────────────────────────────────────────────────────────
+\begin{titlepage}
+\centering
+\vspace*{2cm}
+{\LARGE\bfseries\color{mainblue} Financial Econometrics\\[0.5em]}
+{\Large Empirical Volatility \& Market Risk Report\\[2em]}
+\rule{0.8\linewidth}{1pt}\\[1.5em]
+{\large
+\textbf{Topic 1:} HAC-Robust Tests of the COVID-19 Impact on Volatility\\[0.5em]
+\textbf{Topic 2:} Asymmetric GARCH Models (T-GARCH \& E-GARCH) and the Leverage Effect\\[0.5em]
+\textbf{Topic 3:} Stochastic Volatility, GARCH Aggregation \& Value-at-Risk Backtesting\\[1.5em]
+}
+\rule{0.8\linewidth}{1pt}\\[2em]
+{\large
+\textbf{Indices Studied:} CAC~40 (\^{}FCHI) \& S\&P~500 (\^{}GSPC)\\[0.5em]
+\textbf{Sample Period:} January 2015 -- December 2024\\[2em]
+}
+\vfill
+\begin{tabular}{ll}
+\textbf{Author:} & AIT LHOUARI Mohamed\\
+\textbf{Program:} & M2 Data Science --- Actuarial Science \& Finance\\
+\textbf{Institution:} & Universit\'e Paris-Saclay\\
+\textbf{Course:} & Financial Econometrics\\
+\end{tabular}
+\vspace{2cm}
+\end{titlepage}
+
+% ─── Table of Contents ────────────────────────────────────────────────────────
+\tableofcontents
+\newpage
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Introduction}
+
+This report presents an empirical analysis of equity market volatility and downside tail risk using two benchmark indices over 2015--2024: the \textbf{CAC~40} (\^{}FCHI, French equity market) and the \textbf{S\&P~500} (\^{}GSPC, US equity market).
+
+The study addresses three core econometric objectives:
+\begin{enumerate}[label=(\roman*)]
+  \item Test statistically whether the COVID-19 regime altered equity volatility and whether French and US volatility levels converged after 2020 (Topic~1);
+  \item Capture volatility asymmetry (the leverage effect) via T-GARCH(1,1) and E-GARCH(1,1) models estimated by properly scaled quasi-maximum likelihood (Topic~2);
+  \item Examine the diffusion-limit link between discrete-time stochastic volatility (SV) and GARCH(1,1) under temporal aggregation, and backtest 99\% Gaussian Value-at-Risk (VaR) on real data (Topic~3).
+\end{enumerate}
+
+\noindent\textbf{Data.} Adjusted daily closing prices are sourced via \texttt{yfinance} from \textit{January 1, 2015} through \textit{December 31, 2024}. Continuously compounded daily log-returns are defined as:
+\[
+  r_t = \log\!\left(\frac{P_t}{P_{t-1}}\right),
+\]
+where $P_t$ denotes the adjusted closing level on trading day $t$.
+
+\noindent\textbf{Numerical Implementation.} All estimations are executed using the reusable Python package \texttt{src/fin\_econometrics/}. GARCH(1,1) and T-GARCH(1,1) optimizations are performed on percentage-scaled returns ($100 \times r_t$) with multi-start \texttt{SLSQP} and explicit covariance-stationarity constraints, preventing premature optimizer stalls caused by parameter-scale mismatch. Reported parameters, likelihoods, and information criteria are rescaled back to decimal-return units for exact comparability across all models.
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Topic 1 --- COVID-19 Impact \& Cross-Market Volatility Tests}
+
+\subsection{Exploratory Data Analysis}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{../outputs/figures/t1_prices_returns.png}
+  \caption{Adjusted closing prices and daily log-returns for CAC~40 and S\&P~500 (2015--2024). The shaded region highlights the COVID-19 shock (Jan.--Jun.~2020).}
+\end{figure}
+
+Table~\ref{tab:stats_desc} summarizes daily log-return statistics by subperiod.
+
+\begin{table}[H]
+\centering
+\caption{Descriptive statistics of daily log-returns (annualized volatility computed as $\sqrt{252\,\overline{r^2}}$)}
+\label{tab:stats_desc}
+\begin{tabular}{lcccc}
+\toprule
+& \multicolumn{2}{c}{\textbf{CAC 40}} & \multicolumn{2}{c}{\textbf{S\&P 500}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+& 2015--2019 & 2020--2024 & 2015--2019 & 2020--2024 \\
+\midrule
+Observations & 1,276 & 1,282 & 1,257 & 1,257 \\
+Mean & 0.027\% & 0.016\% & 0.036\% & 0.048\% \\
+Std.\ deviation & 1.061\% & 1.296\% & 0.848\% & 1.350\% \\
+Minimum & $-8.38\%$ & $-13.10\%$ & $-4.18\%$ & $-12.77\%$ \\
+Maximum & $+4.06\%$ & $+8.06\%$ & $+4.84\%$ & $+8.97\%$ \\
+\textbf{Annualized vol.} & \textbf{16.85\%} & \textbf{20.57\%} & \textbf{13.47\%} & \textbf{21.44\%} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{../outputs/figures/t1_rolling_volatility.png}
+  \caption{21-day rolling annualized volatility (\%). The March--April 2020 COVID-19 spike dominates both series.}
+\end{figure}
+
+\subsection{Testing Methodology}
+
+\subsubsection{Autocorrelation of Squared Returns}
+
+Instantaneous conditional variance is proxied by squared daily returns $r_t^2$, satisfying $\E[r_t^2 \mid \mathcal{F}_{t-1}] = \sigma_t^2$ under zero conditional mean. As shown in Figure~\ref{fig:acf}, squared returns display pronounced positive autocorrelation (volatility clustering), invalidating standard i.i.d.\ Student $t$-tests.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\linewidth]{../outputs/figures/t1_acf_squared_returns.png}
+  \caption{Sample autocorrelation functions (ACF) of returns $r_t$ and squared returns $r_t^2$. Persistent significance for $r_t^2$ motivates the Newey--West HAC variance correction.}
+  \label{fig:acf}
+\end{figure}
+
+\subsubsection{Newey--West HAC Variance Estimator}
+
+\begin{definition}[Newey--West HAC Estimator]
+Let $x_t = y_t - \bar{y}$ denote a centered scalar time series of length $T$. The Bartlett-kernel HAC long-run variance estimator is:
+\[
+  \hat{V}_{\mathrm{HAC}} = \hat{\gamma}(0) + 2 \sum_{l=1}^{L} w_l\,\hat{\gamma}(l), \qquad
+  w_l = 1 - \frac{l}{L+1},
+\]
+where $\hat{\gamma}(l) = \frac{1}{T}\sum_{t=l+1}^{T} x_t x_{t-l}$ and $L = \lfloor 4(T/100)^{2/9} \rfloor$.
+\end{definition}
+
+For non-overlapping pre- vs.\ post-COVID comparisons, we apply the independent two-sample HAC $Z$-test:
+\[
+  Z = \frac{\overline{r_1^2} - \overline{r_2^2}}{\sqrt{\hat{V}_{\mathrm{HAC},1}/n_1 + \hat{V}_{\mathrm{HAC},2}/n_2}} \xrightarrow{\mathcal{L}} \mathcal{N}(0,1).
+\]
+For contemporaneous cross-market comparisons (CAC~40 vs.\ S\&P~500 over the same calendar period), daily squared returns are strongly correlated across markets. We therefore align both series on common trading dates and compute the \textbf{paired HAC $Z$-test} on $d_t = r_{\mathrm{CAC},t}^2 - r_{\mathrm{SP5},t}^2$:
+\[
+  Z_{\mathrm{paired}} = \frac{\bar{d}}{\sqrt{\hat{V}_{\mathrm{HAC}}(d) / n}} \xrightarrow{\mathcal{L}} \mathcal{N}(0,1).
+\]
+
+\subsection{Empirical Results}
+
+\begin{table}[H]
+\centering
+\caption{HAC-robust volatility equality test results ($\alpha = 5\%$)}
+\label{tab:test_results}
+\begin{tabular}{lcccccc}
+\toprule
+\textbf{Test} & \textbf{Paired} & \textbf{Vol.\ 1} & \textbf{Vol.\ 2} & \textbf{$Z$-stat} & \textbf{\pvalue} & \textbf{Decision} \\
+\midrule
+CAC~40: pre vs.\ post COVID & No & 16.85\% & 20.57\% & $-1.7904$ & 0.0734 & Fail to reject $H_0$ \\
+\textbf{S\&P~500: pre vs.\ post COVID} & No & 13.47\% & 21.44\% & $-2.6687$ & \textbf{0.0076} & \textbf{Reject $H_0$} \\
+\textbf{CAC~40 vs.\ S\&P~500 (2015--19)} & Yes & 16.96\% & 13.29\% & $+4.9673$ & \textbf{$1.0 \times 10^{-6}$} & \textbf{Reject $H_0$} \\
+CAC~40 vs.\ S\&P~500 (2020--24) & Yes & 20.72\% & 21.47\% & $-0.6849$ & 0.4934 & Fail to reject $H_0$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}[b]{0.48\linewidth}
+    \includegraphics[width=\linewidth]{../outputs/figures/t1_volatility_boxplot.png}
+    \caption{Daily squared returns by period}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[b]{0.48\linewidth}
+    \includegraphics[width=\linewidth]{../outputs/figures/t1_test_summary.png}
+    \caption{Annualized volatilities and HAC \pvalue{}s}
+  \end{subfigure}
+\end{figure}
+
+\subsection{Economic Interpretation}
+
+\begin{enumerate}[label=\textbf{\arabic*.}]
+  \item \textbf{Significant US volatility surge ($p = 0.0076$):} Annualized S\&P~500 volatility climbed from 13.47\% to 21.44\% (+59\%) following the onset of COVID-19.
+  \item \textbf{Borderline French shift ($p = 0.0734$):} CAC~40 volatility rose from 16.85\% to 20.57\%, significant at the 10\% level but not at 5\%, reflecting its higher pre-pandemic baseline volatility.
+  \item \textbf{Pronounced pre-COVID gap ($p = 1.0 \times 10^{-6}$):} Accounting for contemporaneous correlation via paired HAC testing strengthens the evidence that the CAC~40 was substantially more volatile than the S\&P~500 during 2015--2019 ($n = 1,244$ common dates).
+  \item \textbf{Post-COVID convergence ($p = 0.4934$):} During 2020--2024 ($n = 1,247$ common dates), volatility levels between Paris and New York became statistically indistinguishable.
+\end{enumerate}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Topic 2 --- Asymmetric GARCH Models \& Leverage Effect}
+
+\subsection{Model Specifications}
+
+Equity markets exhibit the \textit{leverage effect}: negative return shocks increase future conditional variance substantially more than positive shocks of identical magnitude (Black, 1976). We compare two asymmetric specifications:
+
+\begin{definition}[T-GARCH(1,1) / GJR-GARCH(1,1)]
+\begin{align}
+  \varepsilon_t &= \sigma_t Z_t, \qquad Z_t \iid \mathcal{N}(0,1), \\
+  \sigma_t^2 &= \omega + \alpha_- \varepsilon_{t-1}^2\,\mathbf{1}_{\{\varepsilon_{t-1}<0\}}
+               + \alpha_+ \varepsilon_{t-1}^2\,\mathbf{1}_{\{\varepsilon_{t-1}\ge 0\}}
+               + \beta \sigma_{t-1}^2,
+\end{align}
+with $\omega > 0$, $\alpha_-, \alpha_+, \beta \ge 0$, and covariance stationarity $\tfrac{1}{2}(\alpha_- + \alpha_+) + \beta < 1$.
+\end{definition}
+
+We test $H_0: \alpha_- = \alpha_+$ using a \textbf{Bollerslev--Wooldridge QML sandwich Wald statistic}:
+\[
+  W = \frac{(\hat{\alpha}_- - \hat{\alpha}_+)^2}{\widehat{\Var}_{\mathrm{QML}}(\hat{\alpha}_- - \hat{\alpha}_+)} \xrightarrow{\mathcal{L}} \chi^2(1),
+\]
+where $\widehat{V}_{\mathrm{QML}} = H^{-1}(G^\top G)H^{-1}$ is computed on percentage-scaled parameters via boundary-safe finite differences.
+
+\begin{definition}[E-GARCH(1,1) --- Nelson, 1991]
+\[
+  \log(\sigma_t^2) = \omega + \alpha\bigl(|z_{t-1}| - \E|z|\bigr) + \gamma z_{t-1} + \beta\log(\sigma_{t-1}^2),
+\]
+with $z_t = \varepsilon_t / \sigma_t$ and $\E|z| = \sqrt{2/\pi}$. Leverage corresponds to $\gamma < 0$.
+\end{definition}
+
+\subsection{Empirical Results}
+
+\begin{table}[H]
+\centering
+\caption{Converged T-GARCH(1,1) and E-GARCH(1,1) QML parameter estimates}
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Model / Index} & $\hat{\omega}$ & $\hat{\alpha}_-$ / $\hat{\alpha}$ & $\hat{\alpha}_+$ / $\hat{\gamma}$ & $\hat{\beta}$ & \textbf{Persist.} & \textbf{Log-L} & \textbf{AIC} \\
+\midrule
+T-GARCH --- CAC~40 & $4.37 \times 10^{-6}$ & 0.2215 & 0.0090 & 0.8542 & 0.9695 & 8,164.94 & $-16,321.88$ \\
+E-GARCH --- CAC~40 & $-0.3519$ & 0.1500 & $-0.1529$ & 0.9609 & --- & \textbf{8,176.81} & $\mathbf{-16,345.62}$ \\
+\midrule
+T-GARCH --- S\&P~500 & $4.05 \times 10^{-6}$ & 0.2874 & 0.0547 & 0.8015 & 0.9725 & 8,372.30 & $-16,736.61$ \\
+E-GARCH --- S\&P~500 & $-0.4978$ & 0.2409 & $-0.1614$ & 0.9457 & --- & \textbf{8,384.52} & $\mathbf{-16,761.05}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{QML sandwich Wald test for leverage asymmetry ($H_0: \alpha_- = \alpha_+$)}
+\begin{tabular}{lccccc}
+\toprule
+\textbf{Index} & $\hat{\alpha}_- - \hat{\alpha}_+$ & \textbf{QML SE} & \textbf{Wald $W$} & \textbf{\pvalue} & \textbf{Decision (5\%)} \\
+\midrule
+\textbf{CAC~40} & $+0.2125$ & 0.0418 & 25.8259 & $3.74 \times 10^{-7}$ & \textbf{Reject $H_0$} \\
+\textbf{S\&P~500} & $+0.2327$ & 0.0513 & 20.6038 & $5.65 \times 10^{-6}$ & \textbf{Reject $H_0$} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{../outputs/figures/t2_cac40_leverage_effect.png}
+  \caption{T-GARCH(1,1) leverage effect on CAC~40: asymmetric News Impact Curve vs.\ symmetric benchmark (left), and estimated $\hat{\alpha}_-$ vs.\ $\hat{\alpha}_+$ (right).}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{../outputs/figures/t2_model_comparison.png}
+  \caption{Log-likelihood comparison (left) and T-GARCH shock asymmetry coefficients (right) across both markets.}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\linewidth]{../outputs/figures/t2_cac40_diagnostics.png}
+  \caption{Standardized residual diagnostics for CAC~40 T-GARCH(1,1): normal Q-Q plot, histogram, ACF of squared residuals, and residual series.}
+\end{figure}
+
+\subsection{Interpretation}
+
+\begin{enumerate}[label=\textbf{\arabic*.}]
+  \item \textbf{Decisive leverage effect in both models:} Once percentage-scaled optimization removes the scale-induced stall, T-GARCH(1,1) detects sharp asymmetry on both indices ($p < 10^{-5}$ under QML sandwich standard errors). Negative shocks trigger substantially larger variance reactions than positive shocks ($\hat{\alpha}_- = 0.2215$ vs.\ $\hat{\alpha}_+ = 0.0090$ on CAC~40; $0.2874$ vs.\ $0.0547$ on S\&P~500).
+  \item \textbf{E-GARCH(1,1) achieves the strongest fit:} E-GARCH improves pseudo log-likelihood by roughly $+12$ points (AIC improved by $\approx 24$ points) on both indices, with strongly negative leverage parameters ($\hat{\gamma} = -0.1529$ for CAC~40; $-0.1614$ for S\&P~500).
+  \item \textbf{High shock persistence:} Both markets exhibit covariance-stationarity persistence near 0.97, implying slow decay of volatility shocks.
+\end{enumerate}
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Topic 3 --- Stochastic Volatility, Aggregation \& VaR}
+
+\subsection{Simulated Stochastic Volatility Process}
+
+We simulate a discrete-time log-normal stochastic volatility (SV) model motivated by Nelson's (1990) diffusion approximation result:
+\begin{align}
+  r_t &= \sigma_t \varepsilon_t, \qquad \varepsilon_t \iid \mathcal{N}(0,1), \\
+  \log(\sigma_t) &= \mu + \phi\bigl(\log(\sigma_{t-1}) - \mu\bigr) + \sigma_v \nu_t, \qquad \nu_t \iid \mathcal{N}(0,1),
+\end{align}
+with $\varepsilon_t \perp \nu_t$, $\mu = -2.0$, $\phi = 0.98$, $\sigma_v = 0.10$, and $\sigma_0 = 0.02$.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{../outputs/figures/t3_sv_simulation.png}
+  \caption{Simulated SV return path (top) and latent annualized volatility $\sigma_t$ (bottom) over 50,000 observations.}
+\end{figure}
+
+\subsection{Temporal Aggregation Study}
+
+Each of 20 independent SV paths of length 50,000 is aggregated into non-overlapping blocks of size $m \in \{1, 5, 10, 20, 50, 100\}$:
+\[
+  r_t^{(m)} = \sum_{k=(t-1)m+1}^{tm} r_k,
+\]
+and a GARCH(1,1) model is estimated by scaled QML on every aggregated path.
+
+\begin{table}[H]
+\centering
+\caption{GARCH(1,1) estimates across sampling frequencies (20 replications $\times$ 50,000 base obs.)}
+\begin{tabular}{cccccc}
+\toprule
+\textbf{Frequency} & \textbf{Valid Runs} & $\overline{\hat{\alpha}}$ & $\mathrm{std}(\hat{\alpha})$ & $\overline{\hat{\beta}}$ & $\mathrm{std}(\hat{\beta})$ \\
+\midrule
+$1/1$   & 20 & 0.1306 & 0.0028 & 0.8686 & 0.0027 \\
+$1/5$   & 20 & 0.2324 & 0.0156 & 0.7217 & 0.0182 \\
+$1/10$  & 20 & 0.2571 & 0.0299 & 0.6110 & 0.0379 \\
+$1/20$  & 20 & 0.2498 & 0.0443 & 0.4509 & 0.0645 \\
+$1/50$  & 20 & 0.1315 & 0.0888 & 0.3646 & 0.3341 \\
+$1/100$ & 20 & 0.0227 & 0.0373 & 0.8386 & 0.2286 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\linewidth]{../outputs/figures/t3_garch_convergence.png}
+  \caption{Mean $\pm$ 1 standard deviation of GARCH(1,1) estimates across sampling frequencies.}
+\end{figure}
+
+At the finest sampling frequency ($1/1$), $\hat{\alpha}$ and $\hat{\beta}$ are tightly estimated ($\mathrm{std} < 0.003$). As data is coarsely aggregated ($1/50$, $1/100$), estimation variance explodes ($\mathrm{std}(\hat{\beta}) > 0.22$) due to reduced effective sample size and loss of high-frequency volatility information.
+
+\subsection{Real-Data GARCH(1,1) \& 99\% VaR Backtesting}
+
+Using a positive loss threshold convention, the one-step-ahead Gaussian 99\% VaR is $\mathrm{VaR}_{0.99,t} = \hat{\sigma}_t \cdot |\Phi^{-1}(0.01)|$, and an exceedance occurs whenever $r_t < -\mathrm{VaR}_{0.99,t}$.
+
+\begin{table}[H]
+\centering
+\caption{Converged GARCH(1,1) parameters and 99\% VaR Kupiec POF backtest}
+\begin{tabular}{lccccccc}
+\toprule
+\textbf{Index} & $\hat{\omega}$ & $\hat{\alpha}$ & $\hat{\beta}$ & \textbf{Mean VaR} & \textbf{Violations} & \textbf{Obs.\ Rate} & \textbf{Kupiec LR (\pvalue)} \\
+\midrule
+CAC~40 & $5.95 \times 10^{-6}$ & 0.1512 & 0.8066 & 2.51\% & 49 / 2,558 & 1.92\% & 17.08 ($3.6 \times 10^{-5}$) \\
+S\&P~500 & $3.85 \times 10^{-6}$ & 0.1683 & 0.7988 & 2.25\% & 52 / 2,514 & 2.07\% & 22.16 ($2.5 \times 10^{-6}$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{../outputs/figures/t3_cac40_var_backtest.png}
+  \caption{Gaussian GARCH(1,1) 99\% VaR backtest on CAC~40. Red markers denote exceedances where realized losses breach the VaR threshold.}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{../outputs/figures/t3_cac40_garch_vs_realized.png}
+  \caption{GARCH(1,1) conditional volatility vs.\ 21-day rolling realized volatility (CAC~40).}
+\end{figure}
+
+\noindent\textbf{Conclusion.} Kupiec's POF test decisively rejects the Gaussian GARCH(1,1) 99\% VaR specification on both markets ($p < 10^{-4}$). Observed exceedance rates (1.92\% and 2.07\%) are roughly double the nominal 1.00\% target, confirming that normal innovations severely underestimate downside tail risk.
+
+% ══════════════════════════════════════════════════════════════════════════════
+\section{Conclusion \& Perspectives}
+
+\begin{enumerate}[label=\textbf{\arabic*.}]
+  \item \textbf{COVID-19 Volatility Regime Shift:} The pandemic significantly elevated S\&P~500 volatility (+59\%, $p = 0.0076$) and erased the pre-2020 Paris--New York volatility gap.
+  \item \textbf{Strong Leverage Asymmetry:} Both T-GARCH(1,1) (QML Wald $p < 10^{-5}$) and E-GARCH(1,1) ($\hat{\gamma} \approx -0.15$ to $-0.16$) confirm pronounced asymmetric shock transmission, with E-GARCH delivering the best overall fit.
+  \item \textbf{Tail-Risk Mispricing Under Normality:} While high-frequency data stabilizes GARCH estimation, Gaussian GARCH(1,1) systematically understates 99\% VaR losses ($\approx 2\times$ expected breaches).
+\end{enumerate}
+
+\noindent\textbf{Future Work:} Promising extensions include Student-$t$ / skewed-$t$ innovations, Extreme Value Theory (EVT/GPD) tail modeling, Expected Shortfall backtesting, and Christoffersen (1998) conditional-coverage tests.
+
+% ─── References ───────────────────────────────────────────────────────────────
+\newpage
+\section*{References}
+\addcontentsline{toc}{section}{References}
+
+\begin{enumerate}[label={[\arabic*]}]
+  \item Black, F. (1976). Studies of stock price volatility changes. \textit{Proceedings of the ASA Business and Economic Statistics Section}, 177--181.
+  \item Bollerslev, T. (1986). Generalized autoregressive conditional heteroskedasticity. \textit{Journal of Econometrics}, 31(3), 307--327.
+  \item Bollerslev, T., \& Wooldridge, J.M. (1992). Quasi-maximum likelihood estimation and inference in dynamic models with time-varying covariances. \textit{Econometric Reviews}, 11(2), 143--172.
+  \item Glosten, L.R., Jagannathan, R., \& Runkle, D.E. (1993). On the relation between the expected value and the volatility of the nominal excess return on stocks. \textit{Journal of Finance}, 48(5), 1779--1801.
+  \item Kupiec, P.H. (1995). Techniques for verifying the accuracy of risk measurement models. \textit{Journal of Derivatives}, 3(2), 73--84.
+  \item Nelson, D.B. (1990). ARCH models as diffusion approximations. \textit{Journal of Econometrics}, 45(1--2), 7--38.
+  \item Nelson, D.B. (1991). Conditional heteroskedasticity in asset returns: A new approach. \textit{Econometrica}, 59(2), 347--370.
+  \item Newey, W.K., \& West, K.D. (1987). A simple, positive semi-definite, heteroskedasticity and autocorrelation consistent covariance matrix. \textit{Econometrica}, 55(3), 703--708.
+\end{enumerate}
+
+\end{document}
